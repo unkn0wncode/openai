@@ -54,6 +54,29 @@ func TestTokenCostComponents(t *testing.T) {
 	}
 }
 
+// TestCacheWriteLifetimes checks the prompt caching guide's input-cost example with 30-minute and 12-hour writes.
+// https://developers.openai.com/api/docs/guides/prompt-caching#monitor-cache-performance
+func TestCacheWriteLifetimes(t *testing.T) {
+	p := Pricing{standard: &tierRates{short: tokenRates{input: 1, cachedInput: 0.1, cacheWrite: 1.25, output: 0}}}
+	u := &Usage{InputTokens: 12000}
+	u.InputTokensDetails.CachedTokens = 4000
+	u.InputTokensDetails.CacheWriteTokens = 7000
+	u.InputTokensDetails.CacheWriteTokensDetails.TTL30mTokens = 3000
+	u.InputTokensDetails.CacheWriteTokensDetails.TTL12hTokens = 4000
+	got, err := p.Cost(u)
+	require.NoError(t, err)
+	require.InDelta(t, 0.01515, got, 1e-12)
+
+	u.InputTokensDetails.CacheWriteTokensDetails.TTL12hTokens = 7001
+	_, err = p.Cost(u)
+	require.ErrorContains(t, err, "invalid token counts")
+
+	u.InputTokensDetails.CacheWriteTokensDetails.TTL12hTokens = 4000
+	p.standard.short.input = unavailableRate
+	_, err = p.Cost(u)
+	require.ErrorContains(t, err, "12-hour cache write token pricing unavailable")
+}
+
 func TestServiceTierCost(t *testing.T) {
 	for _, tt := range []struct {
 		tier                string

@@ -482,12 +482,8 @@ type ComputerScreenshot struct {
 
 // MarshalJSON implements the json.Marshaler interface.
 // It fills in the "type" field with "computer_screenshot", discarding any prior value.
-// Empty breakpoint mode is filled with "explicit".
 func (c ComputerScreenshot) MarshalJSON() ([]byte, error) {
 	c.Type = "computer_screenshot"
-	if c.PromptCacheBreakpoint != nil && c.PromptCacheBreakpoint.Mode == "" {
-		c.PromptCacheBreakpoint = &input.PromptCacheBreakpoint{Mode: "explicit"}
-	}
 	type alias ComputerScreenshot
 	return openai.Marshal(alias(c))
 }
@@ -610,14 +606,14 @@ type FunctionCall struct {
 	// required
 
 	Type      string `json:"type"` // "function_call"
-	ID        string `json:"id"`
+	ID        string `json:"id,omitempty"`
 	Name      string `json:"name"`
 	Arguments string `json:"arguments"` // has JSON object, but as a string
 
 	// optional
 
 	CallID string  `json:"call_id"`
-	Status string  `json:"status"` // "in_progress", "completed", "incomplete"
+	Status string  `json:"status,omitempty"` // "in_progress", "completed", "incomplete"
 	Agent  *Agent  `json:"agent,omitempty"`
 	Caller *Caller `json:"caller,omitempty"`
 	Async  bool    `json:"async,omitempty"`
@@ -642,7 +638,7 @@ type FunctionCallOutput struct {
 
 	Type   string `json:"type"` // "function_call_output"
 	CallID string `json:"call_id"`
-	Output string `json:"output"` // expected to be JSON encoded as a string
+	Output any    `json:"output"` // string, usually JSON, or []any of input content parts
 
 	// optional
 
@@ -665,10 +661,10 @@ type CustomToolCall struct {
 	// required
 
 	Type   string `json:"type"`
-	ID     string `json:"id"`
+	ID     string `json:"id,omitempty"`
 	Name   string `json:"name"`
 	Input  string `json:"input"`
-	Status string `json:"status"`
+	Status string `json:"status,omitempty"`
 
 	// optional
 
@@ -692,7 +688,7 @@ type CustomToolCallOutput struct {
 
 	Type   string `json:"type"`
 	CallID string `json:"call_id"`
-	Output string `json:"output"`
+	Output any    `json:"output"` // string or []any of input content parts
 
 	// optional
 

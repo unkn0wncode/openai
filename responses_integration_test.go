@@ -4,6 +4,7 @@ package openai
 import (
 	"encoding/json"
 	"errors"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -49,6 +50,31 @@ func TestClient_Responses_CacheControls(t *testing.T) {
 	require.NotNil(t, second.Usage)
 	require.Zero(t, second.Usage.InputTokensDetails.CacheWriteTokens)
 	require.NoError(t, second.CostError)
+}
+
+// TestClient_Responses_CacheLifetimes checks that a 12-hour breakpoint override is reported and priced as a 12-hour write.
+func TestClient_Responses_CacheLifetimes(t *testing.T) {
+	t.Parallel()
+	client := NewClient(integrationToken(t))
+
+	// The unique prefix guarantees a cache write; cached prefixes need at least 1,024 tokens.
+	policy := "Support policy " + time.Now().Format(time.RFC3339Nano) + ".\n" +
+		strings.Repeat("Unused items can be returned within 30 days with a receipt. Shipping fees are nonrefundable.\n", 100)
+	resp, err := client.Responses.Send(&responses.Request{
+		Model: models.GPT6Luna,
+		Input: []output.Message{
+			{Role: "developer", Content: []input.InputText{{Text: policy, PromptCacheBreakpoint: &input.PromptCacheBreakpoint{TTL: "12h"}}}},
+			{Role: "user", Content: "Reply with one short greeting."},
+		},
+		PromptCacheOptions: &responses.PromptCacheOptions{Mode: "explicit", TTL: "30m"},
+		MaxOutputTokens:    1024,
+	})
+	require.NoError(t, err)
+	require.NotNil(t, resp.Usage)
+	details := resp.Usage.InputTokensDetails
+	require.Positive(t, details.CacheWriteTokensDetails.TTL12hTokens)
+	require.Equal(t, details.CacheWriteTokens, details.CacheWriteTokensDetails.TTL12hTokens)
+	require.NoError(t, resp.CostError)
 }
 
 func TestClient_Responses_ProgrammaticTools(t *testing.T) {

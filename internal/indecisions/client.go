@@ -10,8 +10,11 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"reflect"
 	"strings"
 
+	"github.com/unkn0wncode/openai/content/input"
+	"github.com/unkn0wncode/openai/content/output"
 	"github.com/unkn0wncode/openai/decisions"
 	openai "github.com/unkn0wncode/openai/internal"
 	"github.com/unkn0wncode/openai/models"
@@ -40,18 +43,7 @@ func (c *Client) Send(ctx context.Context, req *decisions.Request) (*decisions.D
 	if data.Model == "" {
 		data.Model = models.DefaultDecision
 	}
-	for _, message := range data.Input {
-		for _, part := range message {
-			image, ok := part.(decisions.Base64Image)
-			if !ok {
-				continue
-			}
-			// Parse errors are returned by marshaling below.
-			if declared, detected, err := image.MediaTypes(); err == nil && declared != "" && !strings.EqualFold(declared, detected) {
-				c.Log.Warn(fmt.Sprintf("Decision image data URL declares type %q but contains %q; sending as %q", declared, detected, detected))
-			}
-		}
-	}
+	c.warnMislabeledImages(&data)
 	body, err := openai.Marshal(data)
 	if err != nil {
 		return nil, fmt.Errorf("failed to marshal request body: %w", err)
@@ -89,6 +81,63 @@ func (c *Client) Send(ctx context.Context, req *decisions.Request) (*decisions.D
 		}
 	}
 	return &decision, nil
+}
+
+// warnMislabeledImages checks image type labels in both the shared input and question instructions.
+func (c *Client) warnMislabeledImages(req *decisions.Request) {
+	for _, item := range req.Input {
+		switch item := item.(type) {
+		case output.Message:
+			c.warnImageMediaTypes(item.Content)
+		case *output.Message:
+			if item != nil {
+				c.warnImageMediaTypes(item.Content)
+			}
+		case output.FunctionCallOutput:
+			c.warnImageMediaTypes(item.Output)
+		case *output.FunctionCallOutput:
+			if item != nil {
+				c.warnImageMediaTypes(item.Output)
+			}
+		case output.CustomToolCallOutput:
+			c.warnImageMediaTypes(item.Output)
+		case *output.CustomToolCallOutput:
+			if item != nil {
+				c.warnImageMediaTypes(item.Output)
+			}
+		}
+	}
+	for _, question := range req.Questions {
+		c.warnImageMediaTypes(question.InstructionParts)
+	}
+}
+
+// warnImageMediaTypes logs disagreements between declared and detected image types.
+// Marshaling corrects the label and reports decoding errors separately.
+func (c *Client) warnImageMediaTypes(content any) {
+	// Content can be a typed slice or array, not just []any.
+	parts := reflect.Indirect(reflect.ValueOf(content))
+	if parts.Kind() != reflect.Slice && parts.Kind() != reflect.Array {
+		return
+	}
+	for i := 0; i < parts.Len(); i++ {
+		var image input.Base64Image
+		switch part := parts.Index(i).Interface().(type) {
+		case input.Base64Image:
+			image = part
+		case *input.Base64Image:
+			if part == nil {
+				continue
+			}
+			image = *part
+		default:
+			continue
+		}
+		// Parse errors are returned by marshaling.
+		if declared, detected, err := image.MediaTypes(); err == nil && declared != "" && !strings.EqualFold(declared, detected) {
+			c.Log.Warn(fmt.Sprintf("Decision image data URL declares type %q but contains %q; sending as %q", declared, detected, detected))
+		}
+	}
 }
 
 // logCost records usage and its estimated cost.

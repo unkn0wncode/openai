@@ -284,6 +284,8 @@ func (resp *Response) TotalUsage() (Usage, error) {
 		total.InputTokens += u.InputTokens
 		total.InputTokensDetails.CachedTokens += u.InputTokensDetails.CachedTokens
 		total.InputTokensDetails.CacheWriteTokens += u.InputTokensDetails.CacheWriteTokens
+		total.InputTokensDetails.CacheWriteTokensDetails.TTL30mTokens += u.InputTokensDetails.CacheWriteTokensDetails.TTL30mTokens
+		total.InputTokensDetails.CacheWriteTokensDetails.TTL12hTokens += u.InputTokensDetails.CacheWriteTokensDetails.TTL12hTokens
 		total.OutputTokens += u.OutputTokens
 		total.OutputTokensDetails.ReasoningTokens += u.OutputTokensDetails.ReasoningTokens
 		total.TotalTokens += u.TotalTokens

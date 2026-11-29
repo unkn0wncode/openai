@@ -208,6 +208,7 @@ According to the docs, the following types are allowed in `responses.Request.Inp
     - a slice of elements of the following types (mixed):
       - `input.InputText`
       - `input.InputImage`
+      - `input.ImageBytes` and `input.Base64Image` send image data as a base64 data URL
       - `input.InputFile`
       - `output.OutputText`
       - `output.Refusal`
@@ -360,7 +361,7 @@ Because the conversation context is managed automatically, it is possible for "s
 
 ### Cost controls and tool workflows
 
-`Request.PromptCacheOptions` controls implicit/explicit caching, cache TTL and comparisons with earlier responses. `PromptCacheDiagnostics` explains reuse; use the ordinary `Usage` counters for billing. `ReasoningConfig` supports execution mode, reasoning context, effort and summaries. A `configuration_update` input item changes effort on supported models while preserving the original cached prefix. See the [cache and reasoning example](examples/responses/prompt_cache/main.go).
+`Request.PromptCacheOptions` controls implicit/explicit caching, cache TTL (`"30m"` or `"12h"`) and comparisons with earlier responses; `input.PromptCacheBreakpoint.TTL` overrides the TTL for one breakpoint. `Usage.InputTokensDetails.CacheWriteTokensDetails` splits cache writes by lifetime, and cost estimates price 12-hour writes at 2.5x the input rate. `PromptCacheDiagnostics` explains reuse; use the ordinary `Usage` counters for billing. `ReasoningConfig` supports execution mode, reasoning context, effort and summaries. A `configuration_update` input item changes effort on supported models while preserving the original cached prefix. See the [cache and reasoning example](examples/responses/prompt_cache/main.go).
 
 Register `programmatic_tool_calling` before including it in `Request.Tools`, and set `AllowedCallers` on eligible functions. `Send` preserves program caller IDs, continues to the final root message, and replays opaque output state when `Store` is false. Pending approvals and application-managed tool actions return control. See the [programmatic example](examples/responses/tools/programmatic/main.go).
 
@@ -561,13 +562,20 @@ fmt.Printf("Vector length: %d\n", len(vec))
 The Decisions API service accessible through `Client.Decisions` evaluates typed questions against shared input:
 - `Send` sends the request and returns a `Decision` with one `Answer` per question, in question order.
 
-`Request.Input` is a list of user messages. Each `Message` is an ordered list of `Text` and `Image` parts. Parts within a message are joined without separators, while separate messages stay distinguishable to the model. `Image.Data` takes raw image bytes and is sent as a base64 data URL, the only image form the API accepts. `Base64Image.Data` takes an already base64-encoded image, either plain or as a data URL whose declared type is replaced with the detected one; `Send` logs a warning when they differ. `TextInput(text)` builds an input from a string as a single text message. The model defaults to `models.DefaultDecision`.
+`Request.Input` is an ordered conversation using a subset of Responses item types. When replaying a Responses conversation, keep only the supported items below and omit reasoning and built-in tool items such as `web_search_call`:
+- `output.Message` from the user holds `input.InputText`, `input.InputImage` (URL only), `input.ImageBytes`, `input.Base64Image` and `decisions.JSON` parts. Parts within a message are joined without separators, while separate messages stay distinguishable to the model.
+- `output.Message` from the developer or system holds text only; from the assistant, `output.OutputText` and `output.Refusal` parts.
+- `output.FunctionCall` and `output.CustomToolCall` record tool calls; `output.FunctionCallOutput` and `output.CustomToolCallOutput` return a string or text and image parts and must follow the call with the same `CallID`.
 
-Question types are `predicate` (`Answer.Probability`), `choice` (`Answer.Choice` with a string or bool value) and `score` (`Answer.Score` over ordered levels). Choice and score answers also include `Confidence` and `Probabilities`. A question may be declined with an answer of type `refusal`.
+The API rejects other combinations. `input.InputImage.ImageURL` takes a publicly accessible HTTP or HTTPS URL. `JSON.Data` takes any value that marshals to an object or an array of objects and passes it as structured data. `TextInput(text)` builds an input from a string as a single user message. The model defaults to `models.DefaultDecision`. A request takes 1–400 questions. `Send` logs a warning when a `Base64Image` data URL declares a type other than the detected one.
+
+Shared input is prompt-cached: by default the cached prefix ends with the input, and questions are never part of it. `PromptCacheKey` partitions cache reuse. To choose the boundary, set `PromptCacheBreakpoint` on text or image parts outside assistant messages, and `PromptCacheOptions.Mode` to `"explicit"` to use only those breakpoints.
+
+Question types are `predicate` (`Answer.Probability`), `choice` (`Answer.Choice` with a string or bool value) and `score` (`Answer.Score` over ordered levels). Choice and score answers also include `Confidence` and `Probabilities`. A question may be declined with an answer of type `refusal`. `Question.InstructionParts` give a question its own text and images, such as a candidate image to compare against a shared reference; `Instructions`, when set, are sent as the leading text part.
 
 The `Decision` type offers methods:
 - `Answer(name)` returns the answer to the named question.
-- `EstimateCost` estimates the charge in USD from `models.DecisionData`. Only input tokens are charged, including cached ones; regional processing and long-context rates apply.
+- `EstimateCost` estimates the charge in USD from `models.DecisionData`. Only input tokens are charged, with cache reads and writes at the model's prompt caching rates; regional processing and long-context rates apply.
 
 Example:
 
@@ -587,6 +595,8 @@ decision, _ := client.Decisions.Send(ctx, &decisions.Request{
 department, _ := decision.Answer("department")
 fmt.Println(department.Choice, department.Confidence)
 ```
+
+See the [basic example](examples/decisions/basic/main.go) for all three question types and the [swatch comparison example](examples/decisions/compare_images/main.go) for how to share a reference image across questions while attaching a candidate image to just one question.
 
 ## Completions API (Legacy)
 

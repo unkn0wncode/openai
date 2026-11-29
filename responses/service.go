@@ -581,7 +581,7 @@ type ReasoningConfig struct {
 // PromptCacheOptions controls cache breakpoints and optional reuse diagnostics.
 type PromptCacheOptions struct {
 	Mode                 string `json:"mode,omitempty"` // "implicit" (default) or "explicit"
-	TTL                  string `json:"ttl,omitempty"`  // minimum cache lifetime; currently "30m"
+	TTL                  string `json:"ttl,omitempty"`  // minimum cache lifetime: "30m" (default) or "12h"
 	ComparisonResponseID string `json:"comparison_response_id,omitempty"`
 }
 

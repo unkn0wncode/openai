@@ -10,8 +10,12 @@ import (
 type Usage struct {
 	InputTokens        int `json:"input_tokens"`
 	InputTokensDetails struct {
-		CachedTokens     int `json:"cached_tokens"`
-		CacheWriteTokens int `json:"cache_write_tokens"`
+		CachedTokens            int `json:"cached_tokens"`
+		CacheWriteTokens        int `json:"cache_write_tokens"`
+		CacheWriteTokensDetails struct {
+			TTL30mTokens int `json:"ttl_30m_tokens"`
+			TTL12hTokens int `json:"ttl_12h_tokens"`
+		} `json:"cache_write_tokens_details"`
 	} `json:"input_tokens_details"`
 	OutputTokens        int `json:"output_tokens"`
 	OutputTokensDetails struct {
@@ -135,10 +139,12 @@ func (u *Usage) Cost(p Pricing) (float64, error) {
 	if p.standard == nil {
 		return 0, errors.New("model pricing unavailable")
 	}
+	writes12h := u.InputTokensDetails.CacheWriteTokensDetails.TTL12hTokens
 	if u.InputTokens < 0 ||
 		u.OutputTokens < 0 ||
 		u.InputTokensDetails.CachedTokens < 0 ||
-		u.InputTokensDetails.CacheWriteTokens < 0 {
+		u.InputTokensDetails.CacheWriteTokens < 0 ||
+		writes12h < 0 || writes12h > u.InputTokensDetails.CacheWriteTokens {
 		return 0, errors.New("invalid token counts")
 	}
 	tier := p.standard
@@ -157,6 +163,12 @@ func (u *Usage) Cost(p Pricing) (float64, error) {
 		}
 		rates = tier.long
 	}
+	// 12-hour writes cost 2.5x uncached input; other writes are 30-minute writes at rates.cacheWrite.
+	// https://developers.openai.com/api/docs/guides/prompt-caching#cache-lifetime
+	cacheWrite12h := float64(unavailableRate)
+	if rates.input != unavailableRate {
+		cacheWrite12h = 2.5 * rates.input
+	}
 	uncachedInput := u.InputTokens - u.InputTokensDetails.CachedTokens - u.InputTokensDetails.CacheWriteTokens
 	var cost float64
 	var errs []error
@@ -171,7 +183,8 @@ func (u *Usage) Cost(p Pricing) (float64, error) {
 	}{
 		{"input", uncachedInput, rates.input},
 		{"cached input", u.InputTokensDetails.CachedTokens, rates.cachedInput},
-		{"cache write", u.InputTokensDetails.CacheWriteTokens, rates.cacheWrite},
+		{"cache write", u.InputTokensDetails.CacheWriteTokens - writes12h, rates.cacheWrite},
+		{"12-hour cache write", writes12h, cacheWrite12h},
 		{"output", u.OutputTokens, rates.output},
 	} {
 		if part.tokens == 0 {

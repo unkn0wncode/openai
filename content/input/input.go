@@ -4,8 +4,12 @@
 package input
 
 import (
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"io"
+	"net/http"
+	"strings"
 
 	openai "github.com/unkn0wncode/openai/internal"
 )
@@ -103,7 +107,18 @@ func (t Text) String() string {
 // PromptCacheBreakpoint marks the end of a cacheable prompt prefix (gpt-5.6+ models).
 // The prefix covers the marked block and everything before it.
 type PromptCacheBreakpoint struct {
-	Mode string `json:"mode"` // only "explicit" is valid
+	Mode string `json:"mode"`          // only "explicit" is valid
+	TTL  string `json:"ttl,omitempty"` // "30m" or "12h"; overrides the request TTL for this breakpoint
+}
+
+// MarshalJSON implements the json.Marshaler interface.
+// Empty mode is filled with "explicit".
+func (b PromptCacheBreakpoint) MarshalJSON() ([]byte, error) {
+	if b.Mode == "" {
+		b.Mode = "explicit"
+	}
+	type alias PromptCacheBreakpoint
+	return openai.Marshal(alias(b))
 }
 
 // InputText is a text content.
@@ -116,12 +131,8 @@ type InputText struct {
 
 // MarshalJSON implements the json.Marshaler interface.
 // It fills in the "type" field with "input_text", discarding any prior value.
-// Empty breakpoint mode is filled with "explicit".
 func (i InputText) MarshalJSON() ([]byte, error) {
 	i.Type = "input_text"
-	if i.PromptCacheBreakpoint != nil && i.PromptCacheBreakpoint.Mode == "" {
-		i.PromptCacheBreakpoint = &PromptCacheBreakpoint{Mode: "explicit"}
-	}
 	type alias InputText
 	return openai.Marshal(alias(i))
 }
@@ -168,11 +179,77 @@ type InputImage struct {
 // It fills in the "type" field with "input_image", discarding any prior value.
 func (i InputImage) MarshalJSON() ([]byte, error) {
 	i.Type = "input_image"
-	if i.PromptCacheBreakpoint != nil && i.PromptCacheBreakpoint.Mode == "" {
-		i.PromptCacheBreakpoint = &PromptCacheBreakpoint{Mode: "explicit"}
-	}
 	type alias InputImage
 	return openai.Marshal(alias(i))
+}
+
+// ImageBytes embeds raw picture bytes in the request.
+// Data is sent as an "input_image" base64 data URL with its detected image type.
+type ImageBytes struct {
+	Data                  []byte
+	Detail                string // "auto", "high", "low", or "original"; model-dependent
+	PromptCacheBreakpoint *PromptCacheBreakpoint
+}
+
+// MarshalJSON marshals the image as an "input_image" part with a base64 data URL.
+func (i ImageBytes) MarshalJSON() ([]byte, error) {
+	return Base64Image{
+		Data:                  base64.StdEncoding.EncodeToString(i.Data),
+		Detail:                i.Detail,
+		PromptCacheBreakpoint: i.PromptCacheBreakpoint,
+	}.MarshalJSON()
+}
+
+// Base64Image takes an image already encoded as standard base64, optionally as a data URL.
+// A data URL's declared type is replaced with the detected type, but its base64 payload is preserved.
+// Use unwrapped base64 for API requests; the Decisions API rejects payloads with line breaks.
+type Base64Image struct {
+	Data                  string
+	Detail                string // "auto", "high", "low", or "original"; model-dependent
+	PromptCacheBreakpoint *PromptCacheBreakpoint
+}
+
+// MarshalJSON marshals the image as an "input_image" part with a base64 data URL.
+func (i Base64Image) MarshalJSON() ([]byte, error) {
+	_, payload, detected, err := i.parse()
+	if err != nil {
+		return nil, err
+	}
+	return openai.Marshal(InputImage{
+		ImageURL:              "data:" + detected + ";base64," + payload,
+		Detail:                i.Detail,
+		PromptCacheBreakpoint: i.PromptCacheBreakpoint,
+	})
+}
+
+// MediaTypes returns the type declared by a data URL, empty for plain base64,
+// and the type detected from the data, which is the one sent.
+func (i Base64Image) MediaTypes() (declared, detected string, err error) {
+	declared, _, detected, err = i.parse()
+	return declared, detected, err
+}
+
+// parse splits off a data URL header and detects the image type from the base64 payload.
+func (i Base64Image) parse() (declared, payload, detected string, err error) {
+	payload = i.Data
+	// Base64 has no commas, so only a data URL has a header to cut.
+	if header, rest, ok := strings.Cut(payload, ","); ok {
+		if mediaType, ok := strings.CutPrefix(header, "data:"); ok {
+			declared, _, _ = strings.Cut(mediaType, ";")
+			payload = rest
+		}
+	}
+	// Limit the decoded prefix, not the encoded text: the decoder skips CR/LF without changing the payload we send.
+	decoder := base64.NewDecoder(base64.StdEncoding, strings.NewReader(payload))
+	prefix, err := io.ReadAll(io.LimitReader(decoder, 512))
+	if err != nil {
+		return "", "", "", fmt.Errorf("failed to decode base64 image: %w", err)
+	}
+	detected = http.DetectContentType(prefix)
+	if !strings.HasPrefix(detected, "image/") {
+		return "", "", "", fmt.Errorf("image data has non-image content type %q", detected)
+	}
+	return declared, payload, detected, nil
 }
 
 // InputFile is a file given to the model.
@@ -189,9 +266,6 @@ type InputFile struct {
 // It fills in the "type" field with "input_file", discarding any prior value.
 func (i InputFile) MarshalJSON() ([]byte, error) {
 	i.Type = "input_file"
-	if i.PromptCacheBreakpoint != nil && i.PromptCacheBreakpoint.Mode == "" {
-		i.PromptCacheBreakpoint = &PromptCacheBreakpoint{Mode: "explicit"}
-	}
 	type alias InputFile
 	return openai.Marshal(alias(i))
 }

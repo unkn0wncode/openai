@@ -16,6 +16,7 @@ import (
 
 	"github.com/unkn0wncode/openai/chat"
 	"github.com/unkn0wncode/openai/completion"
+	"github.com/unkn0wncode/openai/content/input"
 	"github.com/unkn0wncode/openai/content/output"
 	"github.com/unkn0wncode/openai/decisions"
 	"github.com/unkn0wncode/openai/models"
@@ -403,13 +404,11 @@ func TestClient_Decisions_Image(t *testing.T) {
 	t.Parallel()
 	c := NewClient(integrationToken(t))
 
-	img := image.NewRGBA(image.Rect(0, 0, 64, 64))
-	draw.Draw(img, img.Bounds(), image.NewUniform(color.RGBA{R: 255, A: 255}), image.Point{}, draw.Src)
-	var buf bytes.Buffer
-	require.NoError(t, png.Encode(&buf, img))
-
 	decision, err := c.Decisions.Send(t.Context(), &decisions.Request{
-		Input: []decisions.Message{{decisions.Text("Inspect this image."), decisions.Image{Data: buf.Bytes()}}},
+		Input: []any{output.Message{Role: roles.User, Content: []any{
+			input.InputText{Text: "Inspect this image."},
+			input.ImageBytes{Data: solidPNG(t, color.RGBA{R: 255, A: 255})},
+		}}},
 		Questions: []decisions.Question{
 			{Type: decisions.QuestionTypePredicate, Name: "red", Instructions: "Is the image a solid red square?"},
 		},
@@ -418,6 +417,116 @@ func TestClient_Decisions_Image(t *testing.T) {
 	red, ok := decision.Answer("red")
 	require.True(t, ok)
 	require.Greater(t, red.Probability, 0.5)
+}
+
+// TestClient_Decisions_Conversation checks that hand-built conversation items with tool calls and question images are evaluated.
+func TestClient_Decisions_Conversation(t *testing.T) {
+	t.Parallel()
+	c := NewClient(integrationToken(t))
+
+	decision, err := c.Decisions.Send(t.Context(), &decisions.Request{
+		Input: []any{
+			output.Message{Role: roles.Developer, Content: "Answer order questions using the order tool."},
+			output.Message{Role: roles.User, Content: []any{
+				input.InputText{Text: "Where is my order? Reference photo A:"},
+				input.ImageBytes{Data: solidPNG(t, color.RGBA{R: 255, A: 255})},
+			}},
+			output.FunctionCall{CallID: "call_1", Name: "get_order", Arguments: `{"id":42}`},
+			output.FunctionCallOutput{CallID: "call_1", Output: `{"status":"shipped"}`},
+			output.Message{Role: roles.Assistant, Content: []any{output.OutputText{Text: "Your order has shipped."}}},
+		},
+		Questions: []decisions.Question{
+			{Type: decisions.QuestionTypePredicate, Name: "grounded", Instructions: "Does the assistant's answer match the tool output?"},
+			{
+				Type: decisions.QuestionTypePredicate, Name: "same_color", Instructions: "Is photo B the same solid color as photo A?",
+				InstructionParts: []any{input.ImageBytes{Data: solidPNG(t, color.RGBA{B: 255, A: 255})}},
+			},
+		},
+	})
+	require.NoError(t, err)
+	grounded, ok := decision.Answer("grounded")
+	require.True(t, ok)
+	require.Greater(t, grounded.Probability, 0.5)
+	sameColor, ok := decision.Answer("same_color")
+	require.True(t, ok)
+	require.Less(t, sameColor.Probability, 0.5)
+}
+
+// TestClient_Decisions_ResponsesOutput checks that supported Responses items can be replayed after filtering out built-in tool calls.
+func TestClient_Decisions_ResponsesOutput(t *testing.T) {
+	t.Parallel()
+	c := NewClient(integrationToken(t))
+
+	question := "Use web search to find the capital of France, then state the answer briefly."
+	require.NoError(t, c.Tools().RegisterTool(tools.Tool{Type: "web_search"}))
+	resp, err := c.Responses.Send(&responses.Request{
+		Input:           question,
+		Tools:           []string{"web_search"},
+		ToolChoice:      responses.ForceToolChoice("web_search", ""),
+		MaxOutputTokens: 1024,
+	})
+	require.NoError(t, err)
+	conversation := decisions.TextInput(question)
+	var sawWebSearch bool
+	for _, item := range resp.Outputs {
+		switch item.Type {
+		case "message", "function_call", "function_call_output", "custom_tool_call", "custom_tool_call_output":
+			conversation = append(conversation, item)
+		case "web_search_call":
+			sawWebSearch = true
+		}
+	}
+	require.True(t, sawWebSearch, "expected an unsupported item to be filtered out")
+	decision, err := c.Decisions.Send(t.Context(), &decisions.Request{
+		Input: conversation,
+		Questions: []decisions.Question{
+			{Type: decisions.QuestionTypePredicate, Name: "paris", Instructions: "Does the assistant identify Paris as the capital of France?"},
+		},
+	})
+	require.NoError(t, err)
+	paris, ok := decision.Answer("paris")
+	require.True(t, ok)
+	require.Greater(t, paris.Probability, 0.5)
+}
+
+// solidPNG generates a deterministic image fixture for color comparisons without an external URL.
+func solidPNG(t *testing.T, c color.Color) []byte {
+	img := image.NewRGBA(image.Rect(0, 0, 64, 64))
+	draw.Draw(img, img.Bounds(), image.NewUniform(c), image.Point{}, draw.Src)
+	var buf bytes.Buffer
+	require.NoError(t, png.Encode(&buf, img))
+	return buf.Bytes()
+}
+
+// TestClient_Decisions_CachedJSON checks that JSON parts are evaluated and an explicit breakpoint caches the shared prefix.
+func TestClient_Decisions_CachedJSON(t *testing.T) {
+	t.Parallel()
+	c := NewClient(integrationToken(t))
+
+	// The unique prefix guarantees a cache write; cached prefixes need at least 1,024 tokens.
+	nonce := time.Now().Format(time.RFC3339Nano)
+	policy := "Refund policy " + nonce + ".\n" +
+		strings.Repeat("Duplicate charges are refunded within five business days after billing confirms both charges.\n", 100)
+	decision, err := c.Decisions.Send(t.Context(), &decisions.Request{
+		Input: []any{output.Message{Role: roles.User, Content: []any{
+			input.InputText{Text: policy, PromptCacheBreakpoint: &input.PromptCacheBreakpoint{}},
+			input.InputText{Text: "Order record:"},
+			decisions.JSON{Data: map[string]any{"charges": []int{49, 49}}},
+		}}},
+		Questions: []decisions.Question{
+			{Type: decisions.QuestionTypePredicate, Name: "duplicate", Instructions: "Does the order record show the same amount charged twice?"},
+		},
+		PromptCacheKey:     "sdk-test-" + nonce,
+		PromptCacheOptions: &decisions.PromptCacheOptions{Mode: "explicit", TTL: "30m"},
+	})
+	require.NoError(t, err)
+	duplicate, ok := decision.Answer("duplicate")
+	require.True(t, ok)
+	require.Greater(t, duplicate.Probability, 0.5)
+	// Explicit mode caches only marked prefixes, so a write proves the breakpoint was sent.
+	require.Positive(t, decision.Usage.InputTokensDetails.CacheWriteTokens)
+	_, err = decision.EstimateCost()
+	require.NoError(t, err)
 }
 
 func TestClient_Responses_ConversationsLifecycle(t *testing.T) {
