@@ -4,6 +4,7 @@ package models
 import (
 	"errors"
 	"fmt"
+	"time"
 )
 
 // Usage contains the token counters shared by API resources.
@@ -27,10 +28,12 @@ type Usage struct {
 // Pricing contains token rates and limits for one model. Its zero value has no
 // pricing. Cost uses text token rates at Standard pricing unless ForTier selects another tier.
 type Pricing struct {
-	LimitContext         int
+	LimitContext int
+	// LimitInput is the separate input-token ceiling when published. Zero means unspecified.
+	LimitInput           int
 	LimitOutput          int
 	LongContextThreshold int
-	// RegionalUplift is the additional fraction charged for eligible regional processing.
+	// RegionalUplift is the additional fraction for regional processing. -1 means unavailable.
 	RegionalUplift float64
 
 	// Audio and Image contain catalog-only Standard modality rates. Nil means unavailable.
@@ -38,11 +41,12 @@ type Pricing struct {
 	Audio *ModalityPricing
 	Image *ModalityPricing
 
-	standard  *tierRates
-	flex      *tierRates
-	fast      *tierRates
-	ultrafast *tierRates
-	tier      string
+	standard       *tierRates
+	flex           *tierRates
+	fast           *tierRates
+	ultrafast      *tierRates
+	ultrafastPromo *tierRates
+	tier           string
 }
 
 // ModalityPricing contains Standard input, cached input and output rates in USD
@@ -66,10 +70,19 @@ type tokenRates struct {
 
 const unavailableRate = -1
 
+// GPT-6.2 Ultrafast promotional rates end at midnight Pacific on March 1, 2027.
+// https://developers.openai.com/api/docs/pricing
+var ultrafastPromoEnd = time.Date(2027, time.March, 1, 8, 0, 0, 0, time.UTC)
+
 // ForTier returns pricing for the requested service tier. Empty and "default"
 // select Standard pricing; "priority" is the former name of "fast". "auto"
 // cannot be priced without knowing which tier actually served the request.
+// Promotional rates are selected as of the time of this call.
 func (p Pricing) ForTier(tier string) (Pricing, error) {
+	return p.forTierAt(tier, time.Now())
+}
+
+func (p Pricing) forTierAt(tier string, at time.Time) (Pricing, error) {
 	if p.standard == nil {
 		return Pricing{}, errors.New("model pricing unavailable")
 	}
@@ -91,6 +104,9 @@ func (p Pricing) ForTier(tier string) (Pricing, error) {
 			return Pricing{}, errors.New("ultrafast pricing unavailable for model")
 		}
 		p.tier = "ultrafast"
+		if p.ultrafastPromo != nil && at.Before(ultrafastPromoEnd) {
+			p.tier = "ultrafast-promo"
+		}
 	default:
 		return Pricing{}, fmt.Errorf("pricing unavailable for service tier %q", tier)
 	}
@@ -124,10 +140,11 @@ func (p Pricing) RegionalCost(cost float64, region string) (float64, error) {
 	case "global":
 		return cost, nil
 	case "us", "eu", "au", "ca", "jp", "in", "sg", "kr", "gb", "ae":
-		return cost * (1 + p.RegionalUplift), nil
-	default:
-		return cost, fmt.Errorf("regional processing charges are unavailable for region %q", region)
+		if p.RegionalUplift != unavailableRate {
+			return cost * (1 + p.RegionalUplift), nil
+		}
 	}
+	return cost, fmt.Errorf("regional processing charges are unavailable for region %q", region)
 }
 
 // Cost returns the token-cost estimate in USD. A nonnil error means the returned
@@ -155,6 +172,8 @@ func (u *Usage) Cost(p Pricing) (float64, error) {
 		tier = p.fast
 	case "ultrafast":
 		tier = p.ultrafast
+	case "ultrafast-promo":
+		tier = p.ultrafastPromo
 	}
 	rates := &tier.short
 	if p.LongContextThreshold != 0 && u.InputTokens > p.LongContextThreshold {
@@ -166,7 +185,7 @@ func (u *Usage) Cost(p Pricing) (float64, error) {
 	// 12-hour writes cost 2.5x uncached input; other writes are 30-minute writes at rates.cacheWrite.
 	// https://developers.openai.com/api/docs/guides/prompt-caching#cache-lifetime
 	cacheWrite12h := float64(unavailableRate)
-	if rates.input != unavailableRate {
+	if rates.input != unavailableRate && rates.cacheWrite != unavailableRate {
 		cacheWrite12h = 2.5 * rates.input
 	}
 	uncachedInput := u.InputTokens - u.InputTokensDetails.CachedTokens - u.InputTokensDetails.CacheWriteTokens

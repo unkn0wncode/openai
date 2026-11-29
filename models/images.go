@@ -3,7 +3,6 @@ package models
 
 const (
 	DefaultImage               = GPTImage2
-	GPTImage1                  = "gpt-image-1"
 	GPTImage15                 = "gpt-image-1.5"
 	GPTImage1Mini              = "gpt-image-1-mini"
 	GPTImage2                  = "gpt-image-2"
@@ -13,6 +12,8 @@ const (
 	GPTImage25Sunburst20260908 = "gpt-image-2.5-sunburst-2026-09-08"
 	GPTImage220260421          = "gpt-image-2-2026-04-21"
 	ChatGPTImageLatest         = "chatgpt-image-latest"
+	GPTImage26Sunburst         = "gpt-image-2.6-sunburst"
+	GPTImage26Flare            = "gpt-image-2.6-flare"
 )
 
 // ImageData contains pricing and limits for image generation models.
@@ -33,16 +34,6 @@ var ImageData = map[string]struct {
 	LimitInImageSize   int // in bytes
 	LimitOutImages     int
 }{
-	GPTImage1: {
-		PriceInText:        5,
-		PriceInTextCached:  1.25,
-		PriceInImage:       10,
-		PriceInImageCached: 2.5,
-		PriceOut:           40,
-		PriceOutText:       unavailableRate,
-		PricePerImage:      PricePerImageData[GPTImage1],
-		LimitPrompt:        32000, LimitInImages: 16, LimitInImageSize: 25 * 1024 * 1024, LimitOutImages: 10,
-	},
 	GPTImage15: {
 		PriceInText:        5,
 		PriceInTextCached:  1.25,
@@ -119,6 +110,19 @@ var ImageData = map[string]struct {
 		PriceOutText:       unavailableRate,
 		LimitPrompt:        32000, LimitInImages: 16, LimitInImageSize: 50 * 1024 * 1024, LimitOutImages: 10,
 	},
+	// https://developers.openai.com/api/docs/models/gpt-image-2.6-sunburst
+	// https://developers.openai.com/api/reference/resources/images/methods/edit
+	GPTImage26Sunburst: {
+		PriceInText: 5, PriceInTextCached: 1.25, PriceInImage: 8, PriceInImageCached: 2,
+		PriceOut: 30, PriceOutText: unavailableRate,
+		LimitPrompt: 32000, LimitInImages: 16, LimitInImageSize: 50 * 1024 * 1024, LimitOutImages: 10,
+	},
+	// https://developers.openai.com/api/docs/models/gpt-image-2.6-flare
+	GPTImage26Flare: {
+		PriceInText: 5, PriceInTextCached: 1.25, PriceInImage: 8, PriceInImageCached: 2,
+		PriceOut: 30, PriceOutText: unavailableRate,
+		LimitPrompt: 32000, LimitInImages: 16, LimitInImageSize: 50 * 1024 * 1024, LimitOutImages: 10,
+	},
 	ChatGPTImageLatest: {
 		PriceInText:        5,
 		PriceInTextCached:  1.25,
@@ -155,23 +159,6 @@ var PricePerImageData = map[string]PricePerImage{
 			"1024x1024": 0.133,
 			"1024x1536": 0.2,
 			"1536x1024": 0.2,
-		},
-	},
-	GPTImage1: {
-		"low": {
-			"1024x1024": 0.011,
-			"1024x1536": 0.016,
-			"1536x1024": 0.016,
-		},
-		"medium": {
-			"1024x1024": 0.042,
-			"1024x1536": 0.063,
-			"1536x1024": 0.063,
-		},
-		"high": {
-			"1024x1024": 0.167,
-			"1024x1536": 0.25,
-			"1536x1024": 0.25,
 		},
 	},
 	GPTImage15: {

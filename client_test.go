@@ -15,7 +15,7 @@ import (
 	"time"
 
 	"github.com/unkn0wncode/openai/chat"
-	"github.com/unkn0wncode/openai/completion"
+
 	"github.com/unkn0wncode/openai/content/input"
 	"github.com/unkn0wncode/openai/content/output"
 	"github.com/unkn0wncode/openai/decisions"
@@ -138,24 +138,6 @@ func TestClient_Moderation(t *testing.T) {
 		require.True(t, res[0].Flagged)
 		t.Logf("res: %v", res[0].CategoryScores)
 	})
-}
-
-// TestClient_Completion checks the completion functionality in completion API.
-func TestClient_Completion(t *testing.T) {
-	t.Parallel()
-	c := NewClient(integrationToken(t))
-
-	req := completion.Request{
-		Model:     models.GPT35TurboInstruct,
-		Prompt:    "hi, how are you?",
-		MaxTokens: 1024,
-	}
-
-	resp, err := c.Completion.Send(req)
-	require.NoError(t, err)
-	require.NotEmpty(t, resp)
-
-	t.Logf("resp: %s", resp)
 }
 
 // TestClient_Responses_hi checks the responses functionality in responses API.

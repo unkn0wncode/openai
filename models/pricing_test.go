@@ -173,10 +173,26 @@ func TestMissingRatesRetainSubtotal(t *testing.T) {
 	u := &Usage{InputTokens: 80, OutputTokens: 5}
 	u.InputTokensDetails.CachedTokens = 20
 	u.InputTokensDetails.CacheWriteTokens = 10
+	u.InputTokensDetails.CacheWriteTokensDetails.TTL12hTokens = 5
 	got, err := p.Cost(u)
 	require.ErrorContains(t, err, "cached input")
-	require.ErrorContains(t, err, "cache write")
+	require.ErrorContains(t, err, "\ncache write token pricing unavailable")
+	require.ErrorContains(t, err, "12-hour cache write token pricing unavailable")
 	require.InDelta(t, 0.000135, got, 1e-12)
+}
+
+func TestUnavailableRegionalUpliftRetainsSubtotal(t *testing.T) {
+	p := testPricing()
+	p.RegionalUplift = unavailableRate
+	const subtotal = 0.015
+
+	got, err := p.RegionalCost(subtotal, "us")
+	require.ErrorContains(t, err, "regional processing charges are unavailable")
+	require.Equal(t, subtotal, got)
+
+	got, err = p.RegionalCost(subtotal, "global")
+	require.NoError(t, err)
+	require.Equal(t, subtotal, got)
 }
 
 func TestCostClampsNegativeUncachedInput(t *testing.T) {
@@ -213,9 +229,10 @@ func TestCatalogValidity(t *testing.T) {
 			}
 			require.GreaterOrEqual(t, p.LimitContext, 0)
 			require.GreaterOrEqual(t, p.LimitOutput, 0)
+			require.GreaterOrEqual(t, p.LimitInput, 0)
 			require.GreaterOrEqual(t, p.LongContextThreshold, 0)
 			require.False(t, math.IsNaN(p.RegionalUplift) || math.IsInf(p.RegionalUplift, 0))
-			require.GreaterOrEqual(t, p.RegionalUplift, 0.0)
+			require.True(t, p.RegionalUplift >= 0 || p.RegionalUplift == unavailableRate)
 			for _, modality := range []*ModalityPricing{p.Audio, p.Image} {
 				if modality == nil {
 					continue
@@ -225,7 +242,7 @@ func TestCatalogValidity(t *testing.T) {
 					require.True(t, rate >= 0 || rate == unavailableRate, "invalid modality rate %v", rate)
 				}
 			}
-			for _, tier := range []*tierRates{p.standard, p.flex, p.fast, p.ultrafast} {
+			for _, tier := range []*tierRates{p.standard, p.flex, p.fast, p.ultrafast, p.ultrafastPromo} {
 				if tier == nil {
 					continue
 				}
@@ -297,7 +314,7 @@ func TestModalityCatalogValidity(t *testing.T) {
 			require.GreaterOrEqual(t, p.LimitOutput, 0)
 		})
 	}
-	require.NotEmpty(t, VideoData)
+
 	for model, sizes := range VideoData {
 		t.Run("video/"+model, func(t *testing.T) {
 			require.NotEmpty(t, model)

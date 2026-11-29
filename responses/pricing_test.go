@@ -384,15 +384,15 @@ func TestEstimateCostRetainsPartialTokenAndToolCharges(t *testing.T) {
 	usage := &responses.Usage{InputTokens: 1000, OutputTokens: 1000}
 	usage.InputTokensDetails.CachedTokens = 500
 	resp := &responses.Response{
-		Model: models.GPT4o20240513, ServiceTier: responses.ServiceTierDefault, ProcessingRegion: "global", Usage: usage,
+		Model: models.GPT5Pro, ServiceTier: responses.ServiceTierDefault, ProcessingRegion: "global", Usage: usage,
 		Outputs: []output.Any{{Type: "file_search_call"}, {Type: "code_interpreter_call"}},
 	}
 	got, err := (&responses.Request{}).EstimateCost(resp)
 	require.ErrorContains(t, err, "cached input")
 	require.ErrorContains(t, err, "storage")
 	require.ErrorContains(t, err, "container")
-	// 500 known input at $5/M + 1K output at $15/M + one $0.0025 file search.
-	require.InDelta(t, 0.02, got, 1e-12)
+	// 500 known input at $15/M + 1K output at $120/M + one $0.0025 file search.
+	require.InDelta(t, 0.13, got, 1e-12)
 	require.Equal(t, got, resp.EstimatedCost)
 }
 
