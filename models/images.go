@@ -3,15 +3,12 @@ package models
 
 const (
 	DefaultImage               = GPTImage2
-	GPTImage15                 = "gpt-image-1.5"
-	GPTImage1Mini              = "gpt-image-1-mini"
 	GPTImage2                  = "gpt-image-2"
 	GPTImage25Flare            = "gpt-image-2.5-flare"
 	GPTImage25Flare20260908    = "gpt-image-2.5-flare-2026-09-08"
 	GPTImage25Sunburst         = "gpt-image-2.5-sunburst"
 	GPTImage25Sunburst20260908 = "gpt-image-2.5-sunburst-2026-09-08"
 	GPTImage220260421          = "gpt-image-2-2026-04-21"
-	ChatGPTImageLatest         = "chatgpt-image-latest"
 	GPTImage26Sunburst         = "gpt-image-2.6-sunburst"
 	GPTImage26Flare            = "gpt-image-2.6-flare"
 )
@@ -34,26 +31,6 @@ var ImageData = map[string]struct {
 	LimitInImageSize   int // in bytes
 	LimitOutImages     int
 }{
-	GPTImage15: {
-		PriceInText:        5,
-		PriceInTextCached:  1.25,
-		PriceInImage:       8,
-		PriceInImageCached: 2,
-		PriceOut:           32,
-		PriceOutText:       10,
-		PricePerImage:      PricePerImageData[GPTImage15],
-		LimitPrompt:        32000, LimitInImages: 16, LimitInImageSize: 25 * 1024 * 1024, LimitOutImages: 10,
-	},
-	GPTImage1Mini: {
-		PriceInText:        2,
-		PriceInTextCached:  0.2,
-		PriceInImage:       2.5,
-		PriceInImageCached: 0.25,
-		PriceOut:           8,
-		PriceOutText:       unavailableRate,
-		PricePerImage:      PricePerImageData[GPTImage1Mini],
-		LimitPrompt:        32000, LimitInImages: 16, LimitInImageSize: 25 * 1024 * 1024, LimitOutImages: 10,
-	},
 	GPTImage2: {
 		PriceInText:        5,
 		PriceInTextCached:  1.25,
@@ -123,16 +100,6 @@ var ImageData = map[string]struct {
 		PriceOut: 30, PriceOutText: unavailableRate,
 		LimitPrompt: 32000, LimitInImages: 16, LimitInImageSize: 50 * 1024 * 1024, LimitOutImages: 10,
 	},
-	ChatGPTImageLatest: {
-		PriceInText:        5,
-		PriceInTextCached:  1.25,
-		PriceInImage:       8,
-		PriceInImageCached: 2,
-		PriceOut:           32,
-		PriceOutText:       10,
-		PricePerImage:      PricePerImageData[ChatGPTImageLatest],
-		LimitPrompt:        32000, LimitInImages: 16, LimitInImageSize: 25 * 1024 * 1024, LimitOutImages: 10,
-	},
 }
 
 // PricePerImage maps quality and size to estimated price per generated image in USD.
@@ -144,57 +111,6 @@ type PricePerImage map[string]map[string]float64
 // GPT Image 2 per-image prices are calculator-derived estimates as of 2026-05-18;
 // token prices in ImageData are the authoritative billing rates.
 var PricePerImageData = map[string]PricePerImage{
-	ChatGPTImageLatest: {
-		"low": {
-			"1024x1024": 0.009,
-			"1024x1536": 0.013,
-			"1536x1024": 0.013,
-		},
-		"medium": {
-			"1024x1024": 0.034,
-			"1024x1536": 0.05,
-			"1536x1024": 0.05,
-		},
-		"high": {
-			"1024x1024": 0.133,
-			"1024x1536": 0.2,
-			"1536x1024": 0.2,
-		},
-	},
-	GPTImage15: {
-		"low": {
-			"1024x1024": 0.009,
-			"1024x1536": 0.013,
-			"1536x1024": 0.013,
-		},
-		"medium": {
-			"1024x1024": 0.034,
-			"1024x1536": 0.05,
-			"1536x1024": 0.05,
-		},
-		"high": {
-			"1024x1024": 0.133,
-			"1024x1536": 0.2,
-			"1536x1024": 0.2,
-		},
-	},
-	GPTImage1Mini: {
-		"low": {
-			"1024x1024": 0.005,
-			"1024x1536": 0.006,
-			"1536x1024": 0.006,
-		},
-		"medium": {
-			"1024x1024": 0.011,
-			"1024x1536": 0.015,
-			"1536x1024": 0.015,
-		},
-		"high": {
-			"1024x1024": 0.036,
-			"1024x1536": 0.052,
-			"1536x1024": 0.052,
-		},
-	},
 	GPTImage2: {
 		"low": {
 			"1024x1024": 0.006,
