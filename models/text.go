@@ -12,8 +12,8 @@ package models
 // No marketing names (Quasar, Omni, etc). If there's no constant, use the
 // model ID string directly.
 const (
-	Latest      = GPT62Sol
-	Default     = Latest
+	Latest      = GPT62Astra
+	Default     = GPT62Sol
 	DefaultMini = GPT61Terra
 	DefaultNano = GPT6Luna
 
@@ -386,10 +386,11 @@ var Data = map[string]Pricing{
 		LongContextThreshold: 272000,
 		RegionalUplift:       0.1,
 	},
+	// https://developers.openai.com/api/docs/pricing
 	GPT56Sol: {
-		standard:     &tierRates{short: tokenRates{input: 4, cachedInput: 0.4, cacheWrite: 5, output: 20}, long: &tokenRates{input: 8, cachedInput: 0.8, cacheWrite: 10, output: 30}},
-		fast:         &tierRates{short: tokenRates{input: 8, cachedInput: 0.8, cacheWrite: 10, output: 40}, long: &tokenRates{input: 16, cachedInput: 1.6, cacheWrite: 20, output: 60}},
-		flex:         &tierRates{short: tokenRates{input: 2, cachedInput: 0.2, cacheWrite: 2.5, output: 10}, long: &tokenRates{input: 4, cachedInput: 0.4, cacheWrite: 5, output: 15}},
+		standard:     &tierRates{short: tokenRates{input: 5, cachedInput: 0.5, cacheWrite: 6.25, output: 30}, long: &tokenRates{input: 10, cachedInput: 1, cacheWrite: 12.5, output: 45}},
+		fast:         &tierRates{short: tokenRates{input: 10, cachedInput: 1, cacheWrite: 12.5, output: 60}, long: &tokenRates{input: 20, cachedInput: 2, cacheWrite: 25, output: 90}},
+		flex:         &tierRates{short: tokenRates{input: 2.5, cachedInput: 0.25, cacheWrite: 3.125, output: 15}, long: &tokenRates{input: 5, cachedInput: 0.5, cacheWrite: 6.25, output: 22.5}},
 		LimitContext: 1050000, LimitOutput: 128000,
 		LongContextThreshold: 272000,
 		RegionalUplift:       0.1,

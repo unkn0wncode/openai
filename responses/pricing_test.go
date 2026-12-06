@@ -76,7 +76,7 @@ func TestEstimateCostUsesReturnedModelAndTier(t *testing.T) {
 	}
 	got, err := req.EstimateCost(resp)
 	require.NoError(t, err)
-	require.InDelta(t, 0.003, got, 1e-12)
+	require.InDelta(t, 0.004, got, 1e-12)
 	require.Equal(t, got, resp.EstimatedCost)
 	require.NoError(t, resp.CostError)
 
@@ -249,7 +249,7 @@ func TestEstimateCostRegionalPricing(t *testing.T) {
 		}
 		got, err := (&responses.Request{}).EstimateCost(resp)
 		require.NoError(t, err)
-		require.InDelta(t, 0.0528, got, 1e-12)
+		require.InDelta(t, 0.077, got, 1e-12)
 	})
 	for _, tt := range []struct {
 		region string
