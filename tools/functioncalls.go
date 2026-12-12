@@ -376,7 +376,7 @@ func (r *Registry) RegisterTool(tool Tool) error {
 		// Computer use preview can have display dimensions and environment
 		// No specific validation required
 
-	case "shell", "apply_patch", "image_generation", "programmatic_tool_calling", "mcp", "local_shell", "code_interpreter":
+	case "shell", "apply_patch", "image_generation", "programmatic_tool_calling", "mcp", "local_shell", "code_interpreter", "clock":
 		// These tools have no required registration fields beyond their type.
 
 	default:

@@ -7,6 +7,7 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"github.com/unkn0wncode/openai/content/input"
 	"github.com/unkn0wncode/openai/content/output"
 	"github.com/unkn0wncode/openai/models"
 	"github.com/unkn0wncode/openai/responses"
@@ -14,6 +15,69 @@ import (
 
 	"github.com/stretchr/testify/require"
 )
+
+func TestPersistentReasoningStatelessContinuation(t *testing.T) {
+	deadline := json.RawMessage(`{"type":"reasoning_deadline","id":"rd_1","deadline":"2026-12-08T14:00:00Z","reason":"activated"}`)
+	reminder := json.RawMessage(`{"type":"current_time_reminder","id":"ctr_1","current_time":"2026-12-07T14:00:00Z"}`)
+	clock := json.RawMessage(`{"type":"clock_call","id":"cc_1","call_id":"clock_1"}`)
+	clockOutput := json.RawMessage(`{"type":"clock_call_output","id":"cco_1","call_id":"clock_1","output":"2026-12-07T14:20:00Z"}`)
+	reasoning := json.RawMessage(`{"type":"reasoning","id":"rs_1","summary":[],"encrypted_content":"opaque"}`)
+	function := json.RawMessage(`{"type":"function_call","id":"fc_1","call_id":"lookup_1","name":"lookup","arguments":"{}","status":"completed"}`)
+	paused := []json.RawMessage{deadline, reminder, clock, clockOutput, reasoning, function}
+	experimental := &input.ReasoningExperimental{Persistent: &input.PersistentReasoning{Deadline: "24h"}}
+	var requests atomic.Int32
+	client := newAccountingClient(t, func(w http.ResponseWriter, r *http.Request) {
+		var req struct {
+			responses.Request
+			WireTools []tools.Tool `json:"tools"`
+		}
+		require.NoError(t, json.NewDecoder(r.Body).Decode(&req))
+		require.Equal(t, experimental, req.Reasoning.Experimental)
+		require.Empty(t, req.Reasoning.Effort)
+		require.Len(t, req.WireTools, 2)
+		require.Equal(t, "clock", req.WireTools[0].Type)
+		require.Contains(t, req.Include, "reasoning.encrypted_content")
+		var body map[string]any
+		switch requests.Add(1) {
+		case 1:
+			body = accountingResponse("resp_paused", "completed", "default", 100, 10, paused...)
+		case 2:
+			items, err := replayInput(req.Input)
+			require.NoError(t, err)
+			require.Empty(t, req.PreviousResponseID)
+			require.Len(t, items, len(paused)+2)
+			for i, want := range paused {
+				require.JSONEq(t, string(want), items[i+1].String())
+			}
+			require.JSONEq(t, `{"type":"function_call_output","call_id":"lookup_1","output":"found"}`, items[len(items)-1].String())
+			body = accountingResponse("resp_done", "completed", "default", 200, 10, accountingMessage("Done"))
+		default:
+			t.Error("continued after the final answer")
+			w.WriteHeader(http.StatusInternalServerError)
+			return
+		}
+		body["model"] = models.GPT63Astra
+		require.NoError(t, json.NewEncoder(w).Encode(body))
+	})
+	require.NoError(t, client.Tools.RegisterTool(tools.Tool{Type: "clock"}))
+	require.NoError(t, client.Tools.CreateFunction(tools.FunctionCall{
+		Name: "lookup", Description: "Look up a value", ParamsSchema: tools.EmptyParamsSchema,
+		F: func(json.RawMessage) (string, error) { return "found", nil },
+	}))
+	stored := false
+	resp, err := client.Send(&responses.Request{
+		Model: models.GPT63Astra, Input: "Look up the value", Store: &stored,
+		Include: []string{"reasoning.encrypted_content"}, Tools: []string{"clock", "lookup"},
+		Reasoning: &responses.ReasoningConfig{Experimental: experimental},
+	})
+	require.NoError(t, err)
+	require.NoError(t, resp.CostError)
+	require.Equal(t, "Done", resp.FirstText())
+	require.EqualValues(t, 2, requests.Load())
+	timing, ok := resp.ParsedOutputs[0].(output.ReasoningDeadline)
+	require.True(t, ok, "deadline should be available as a parsed output")
+	require.Equal(t, "2026-12-08T14:00:00Z", timing.Deadline)
+}
 
 func TestSendProgramContinuesThroughToolPauseToFinalMessage(t *testing.T) {
 	t.Parallel()

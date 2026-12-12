@@ -38,7 +38,7 @@ func main() {
 	}
 
 	req := responses.Request{
-		Model: models.GPT5Mini,
+		Model: models.DefaultMini,
 		Input: "Use calc to compute (2+3)*4.",
 		Tools: []string{"calc"},
 	}

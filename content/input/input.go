@@ -284,7 +284,8 @@ func (i ItemReference) MarshalJSON() ([]byte, error) {
 	return openai.Marshal(alias(i))
 }
 
-// ConfigurationUpdate changes reasoning effort for subsequent conversation turns.
+// ConfigurationUpdate changes reasoning effort or renews a persistent reasoning deadline.
+// Append a deadline renewal after the tool result in the same continuation input.
 type ConfigurationUpdate struct {
 	Type      string           `json:"type"` // "configuration_update"
 	ID        string           `json:"id,omitempty"`
@@ -293,7 +294,19 @@ type ConfigurationUpdate struct {
 
 // ReasoningUpdate contains the reasoning settings supported by configuration updates.
 type ReasoningUpdate struct {
-	Effort string `json:"effort,omitempty"`
+	Effort       string                 `json:"effort,omitempty"`
+	Experimental *ReasoningExperimental `json:"experimental,omitempty"`
+}
+
+// ReasoningExperimental contains beta reasoning settings shared by requests and configuration updates.
+type ReasoningExperimental struct {
+	Persistent *PersistentReasoning `json:"persistent,omitempty"`
+}
+
+// PersistentReasoning lets the model work toward a goal until the deadline.
+// https://developers.openai.com/api/docs/guides/persistent-reasoning
+type PersistentReasoning struct {
+	Deadline string `json:"deadline"` // "24h" is the only supported value
 }
 
 // MarshalJSON fills the type field with "configuration_update".

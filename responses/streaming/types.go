@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 
+	"github.com/unkn0wncode/openai/content/input"
 	"github.com/unkn0wncode/openai/content/output"
 	"github.com/unkn0wncode/openai/models"
 )
@@ -240,11 +241,12 @@ type (
 		ParallelToolCalls  bool            `json:"parallel_tool_calls"`
 		PreviousResponseID *string         `json:"previous_response_id"`
 		Reasoning          *struct {
-			Effort          *string `json:"effort"`           // model-dependent, including "xhigh" and "max"
-			Mode            *string `json:"mode"`             // "standard" or "pro"
-			Context         *string `json:"context"`          // effective reasoning context
-			GenerateSummary *string `json:"generate_summary"` // Deprecated: use "summary" instead
-			Summary         *string `json:"summary"`          // "auto", "concise", or "detailed"
+			Effort          *string                      `json:"effort"`           // model-dependent, including "xhigh" and "max"
+			Mode            *string                      `json:"mode"`             // "standard" or "pro"
+			Context         *string                      `json:"context"`          // effective reasoning context
+			GenerateSummary *string                      `json:"generate_summary"` // Deprecated: use "summary" instead
+			Summary         *string                      `json:"summary"`          // "auto", "concise", or "detailed"
+			Experimental    *input.ReasoningExperimental `json:"experimental"`
 		} `json:"reasoning"`
 		MultiAgent *struct {
 			Enabled                bool `json:"enabled"`

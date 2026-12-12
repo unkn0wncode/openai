@@ -12,7 +12,7 @@ package models
 // No marketing names (Quasar, Omni, etc). If there's no constant, use the
 // model ID string directly.
 const (
-	Latest      = GPT62Astra
+	Latest      = GPT63Astra
 	Default     = GPT62Sol
 	DefaultMini = GPT61Terra
 	DefaultNano = GPT6Luna
@@ -40,14 +40,6 @@ const (
 	GPT4oMiniTTS                = "gpt-4o-mini-tts"
 
 	// GPT-5 family
-	GPT5                  = "gpt-5"
-	GPT520250807          = "gpt-5-2025-08-07"
-	GPT5Mini              = "gpt-5-mini"
-	GPT5Mini20250807      = "gpt-5-mini-2025-08-07"
-	GPT5Nano              = "gpt-5-nano"
-	GPT5Nano20250807      = "gpt-5-nano-2025-08-07"
-	GPT5Pro               = "gpt-5-pro"
-	GPT5Pro20251006       = "gpt-5-pro-2025-10-06"
 	GPT5SearchAPI         = "gpt-5-search-api"
 	GPT5SearchAPI20251014 = "gpt-5-search-api-2025-10-14"
 	GPT51                 = "gpt-5.1"
@@ -81,10 +73,14 @@ const (
 	GPT61Terra           = "gpt-6.1-terra"
 	GPT62Sol             = "gpt-6.2-sol"
 	GPT62Astra           = "gpt-6.2-astra"
+	GPT63Astra           = "gpt-6.3-astra"
 	GPT6AstraHealthcare  = "gpt-6-astra-healthcare"
+	GPT6LunaHealthcare   = "gpt-6-luna-healthcare"
 	GPT61SolHealthcare   = "gpt-6.1-sol-healthcare"
+	GPT61TerraHealthcare = "gpt-6.1-terra-healthcare"
 	GPT62SolHealthcare   = "gpt-6.2-sol-healthcare"
 	GPT62AstraHealthcare = "gpt-6.2-astra-healthcare"
+	GPT63AstraHealthcare = "gpt-6.3-astra-healthcare"
 
 	// Realtime and audio: standard contains text rates; Audio and Image contain other modalities.
 	GPTRealtime             = "gpt-realtime"
@@ -104,10 +100,6 @@ const (
 	// O-series
 	O1Mini         = "o1-mini"
 	O1Mini20240912 = "o1-mini-2024-09-12"
-	O3             = "o3"
-	O320250416     = "o3-2025-04-16"
-	O3Pro          = "o3-pro"
-	O3Pro20250610  = "o3-pro-2025-06-10"
 
 	// Completion models
 	TextCurie001        = "text-curie-001"
@@ -213,48 +205,6 @@ var Data = map[string]Pricing{
 	},
 
 	// GPT-5 family
-	GPT5: {
-		standard:     &tierRates{short: tokenRates{input: 1.25, cachedInput: 0.125, cacheWrite: 1.25, output: 10}},
-		fast:         &tierRates{short: tokenRates{input: 2.5, cachedInput: 0.25, cacheWrite: 2.5, output: 20}},
-		flex:         &tierRates{short: tokenRates{input: 0.625, cachedInput: 0.0625, cacheWrite: 0.625, output: 5}},
-		LimitContext: 400000, LimitOutput: 128000,
-	},
-	GPT520250807: {
-		standard:     &tierRates{short: tokenRates{input: 1.25, cachedInput: 0.125, cacheWrite: 1.25, output: 10}},
-		fast:         &tierRates{short: tokenRates{input: 2.5, cachedInput: 0.25, cacheWrite: 2.5, output: 20}},
-		flex:         &tierRates{short: tokenRates{input: 0.625, cachedInput: 0.0625, cacheWrite: 0.625, output: 5}},
-		LimitContext: 400000, LimitOutput: 128000,
-	},
-	GPT5Mini: {
-		standard:     &tierRates{short: tokenRates{input: 0.25, cachedInput: 0.025, cacheWrite: 0.25, output: 2}},
-		fast:         &tierRates{short: tokenRates{input: 0.45, cachedInput: 0.045, cacheWrite: 0.45, output: 3.6}},
-		flex:         &tierRates{short: tokenRates{input: 0.125, cachedInput: 0.0125, cacheWrite: 0.125, output: 1}},
-		LimitContext: 400000, LimitOutput: 128000,
-	},
-	GPT5Mini20250807: {
-		standard:     &tierRates{short: tokenRates{input: 0.25, cachedInput: 0.025, cacheWrite: 0.25, output: 2}},
-		fast:         &tierRates{short: tokenRates{input: 0.45, cachedInput: 0.045, cacheWrite: 0.45, output: 3.6}},
-		flex:         &tierRates{short: tokenRates{input: 0.125, cachedInput: 0.0125, cacheWrite: 0.125, output: 1}},
-		LimitContext: 400000, LimitOutput: 128000,
-	},
-	GPT5Nano: {
-		standard:     &tierRates{short: tokenRates{input: 0.05, cachedInput: 0.005, cacheWrite: 0.05, output: 0.4}},
-		flex:         &tierRates{short: tokenRates{input: 0.025, cachedInput: 0.0025, cacheWrite: 0.025, output: 0.2}},
-		LimitContext: 400000, LimitOutput: 128000,
-	},
-	GPT5Nano20250807: {
-		standard:     &tierRates{short: tokenRates{input: 0.05, cachedInput: 0.005, cacheWrite: 0.05, output: 0.4}},
-		flex:         &tierRates{short: tokenRates{input: 0.025, cachedInput: 0.0025, cacheWrite: 0.025, output: 0.2}},
-		LimitContext: 400000, LimitOutput: 128000,
-	},
-	GPT5Pro: {
-		standard:     &tierRates{short: tokenRates{input: 15, cachedInput: unavailableRate, cacheWrite: 15, output: 120}},
-		LimitContext: 400000, LimitOutput: 272000,
-	},
-	GPT5Pro20251006: {
-		standard:     &tierRates{short: tokenRates{input: 15, cachedInput: unavailableRate, cacheWrite: 15, output: 120}},
-		LimitContext: 400000, LimitOutput: 272000,
-	},
 	GPT5SearchAPI: {
 		standard:     &tierRates{short: tokenRates{input: 1.25, cachedInput: 0.125, cacheWrite: 1.25, output: 10}},
 		LimitContext: 400000, LimitOutput: 128000,
@@ -413,6 +363,16 @@ var Data = map[string]Pricing{
 	},
 
 	// GPT-6 family
+	// https://developers.openai.com/api/docs/models/gpt-6.3-astra
+	// https://developers.openai.com/api/docs/pricing (Standard short-context audio and regional uplift)
+	GPT63Astra: {
+		standard:     &tierRates{short: tokenRates{input: 8, cachedInput: 0.4, cacheWrite: 10, output: 40}, long: &tokenRates{input: 16, cachedInput: 0.8, cacheWrite: 20, output: 60}},
+		fast:         &tierRates{short: tokenRates{input: 16, cachedInput: 0.8, cacheWrite: 20, output: 80}, long: &tokenRates{input: 32, cachedInput: 1.6, cacheWrite: 40, output: 120}},
+		Audio:        &ModalityPricing{Input: 8, CachedInput: 0.4, Output: unavailableRate},
+		LimitContext: 1050000, LimitInput: 922000, LimitOutput: 128000,
+		LongContextThreshold: 272000,
+		RegionalUplift:       0.1,
+	},
 	// https://developers.openai.com/api/docs/models/gpt-6.2-astra
 	GPT62Astra: {
 		standard:       &tierRates{short: tokenRates{input: 8, cachedInput: 0.4, cacheWrite: 10, output: 40}, long: &tokenRates{input: 16, cachedInput: 0.8, cacheWrite: 20, output: 60}},
@@ -444,7 +404,26 @@ var Data = map[string]Pricing{
 	},
 	// https://developers.openai.com/api/docs/pricing#healthcare-model-configurations
 	// Healthcare rates are published at least through December 31, 2026.
-	// Fast cache-write rates and regional eligibility aren't published; limits are from https://models.dev/api.json.
+	// Fast cache-write rates and regional eligibility aren't published.
+	// Limits are from https://models.dev/api.json where available; otherwise they are left unspecified.
+	GPT63AstraHealthcare: {
+		standard:             &tierRates{short: tokenRates{input: 8, cachedInput: 0.4, cacheWrite: 10, output: 40}, long: &tokenRates{input: 16, cachedInput: 0.8, cacheWrite: 20, output: 60}},
+		fast:                 &tierRates{short: tokenRates{input: 16, cachedInput: 0.8, cacheWrite: unavailableRate, output: 80}, long: &tokenRates{input: 32, cachedInput: 1.6, cacheWrite: unavailableRate, output: 120}},
+		LongContextThreshold: 272000,
+		RegionalUplift:       unavailableRate,
+	},
+	GPT61TerraHealthcare: {
+		standard:             &tierRates{short: tokenRates{input: 1, cachedInput: 0.05, cacheWrite: 1.25, output: 5}, long: &tokenRates{input: 2, cachedInput: 0.1, cacheWrite: 2.5, output: 7.5}},
+		fast:                 &tierRates{short: tokenRates{input: 2, cachedInput: 0.1, cacheWrite: unavailableRate, output: 10}, long: &tokenRates{input: 4, cachedInput: 0.2, cacheWrite: unavailableRate, output: 15}},
+		LongContextThreshold: 272000,
+		RegionalUplift:       unavailableRate,
+	},
+	GPT6LunaHealthcare: {
+		standard:             &tierRates{short: tokenRates{input: 0.1, cachedInput: 0.01, cacheWrite: 0.125, output: 0.5}, long: &tokenRates{input: 0.2, cachedInput: 0.02, cacheWrite: 0.25, output: 0.75}},
+		fast:                 &tierRates{short: tokenRates{input: 0.2, cachedInput: 0.02, cacheWrite: unavailableRate, output: 1}, long: &tokenRates{input: 0.4, cachedInput: 0.04, cacheWrite: unavailableRate, output: 1.5}},
+		LongContextThreshold: 272000,
+		RegionalUplift:       unavailableRate,
+	},
 	GPT62AstraHealthcare: {
 		standard:     &tierRates{short: tokenRates{input: 8, cachedInput: 0.4, cacheWrite: 10, output: 40}, long: &tokenRates{input: 16, cachedInput: 0.8, cacheWrite: 20, output: 60}},
 		fast:         &tierRates{short: tokenRates{input: 16, cachedInput: 0.8, cacheWrite: unavailableRate, output: 80}, long: &tokenRates{input: 32, cachedInput: 1.6, cacheWrite: unavailableRate, output: 120}},
@@ -581,28 +560,6 @@ var Data = map[string]Pricing{
 		standard:     &tierRates{short: tokenRates{input: 0.6, cachedInput: unavailableRate, cacheWrite: 0.6, output: 2.4}},
 		Audio:        &ModalityPricing{Input: 10, CachedInput: unavailableRate, Output: 20},
 		LimitContext: 128000, LimitOutput: 16384,
-	},
-
-	// O-series
-	O3: {
-		standard:     &tierRates{short: tokenRates{input: 2, cachedInput: 0.5, cacheWrite: 2, output: 8}},
-		fast:         &tierRates{short: tokenRates{input: 3.5, cachedInput: 0.875, cacheWrite: 3.5, output: 14}},
-		flex:         &tierRates{short: tokenRates{input: 1, cachedInput: 0.25, cacheWrite: 1, output: 4}},
-		LimitContext: 200000, LimitOutput: 100000,
-	},
-	O320250416: {
-		standard:     &tierRates{short: tokenRates{input: 2, cachedInput: 0.5, cacheWrite: 2, output: 8}},
-		fast:         &tierRates{short: tokenRates{input: 3.5, cachedInput: 0.875, cacheWrite: 3.5, output: 14}},
-		flex:         &tierRates{short: tokenRates{input: 1, cachedInput: 0.25, cacheWrite: 1, output: 4}},
-		LimitContext: 200000, LimitOutput: 100000,
-	},
-	O3Pro: {
-		standard:     &tierRates{short: tokenRates{input: 20, cachedInput: unavailableRate, cacheWrite: 20, output: 80}},
-		LimitContext: 200000, LimitOutput: 100000,
-	},
-	O3Pro20250610: {
-		standard:     &tierRates{short: tokenRates{input: 20, cachedInput: unavailableRate, cacheWrite: 20, output: 80}},
-		LimitContext: 200000, LimitOutput: 100000,
 	},
 
 	// Moderation

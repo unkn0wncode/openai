@@ -84,6 +84,10 @@ type Content interface {
 		output.CustomToolCall |
 		output.CustomToolCallOutput |
 		output.Reasoning |
+		output.ReasoningDeadline |
+		output.CurrentTimeReminder |
+		output.ClockCall |
+		output.ClockCallOutput |
 		output.Compaction |
 		output.ApplyPatchCall |
 		output.ApplyPatchCallOutput |
@@ -199,6 +203,7 @@ type Response struct {
 	Model                  string
 	ServiceTier            string
 	Status                 string
+	IncompleteReason       string
 	Outputs                []output.Any
 	ParsedOutputs          []any
 	Usage                  *Usage
@@ -569,13 +574,30 @@ func (r *Response) ApplyPatchCalls() []output.ApplyPatchCall {
 	return applyPatchCalls
 }
 
+// Fixed reasoning efforts. Supported values depend on the model.
+const (
+	ReasoningEffortNone    = "none"
+	ReasoningEffortMinimal = "minimal"
+	ReasoningEffortLow     = "low"
+	ReasoningEffortMedium  = "medium"
+	ReasoningEffortHigh    = "high"
+	ReasoningEffortXHigh   = "xhigh"
+	ReasoningEffortMax     = "max"
+)
+
 // ReasoningConfig represents configuration options for reasoning models.
 type ReasoningConfig struct {
-	Effort          string `json:"effort,omitempty"`           // "none", "minimal", "low", "medium", "high", "xhigh", or "max"; model-dependent
-	Mode            string `json:"mode,omitempty"`             // "standard" or "pro"
+	Effort          string `json:"effort,omitempty"`           // One of the ReasoningEffort constants; omit for persistent reasoning.
+	Mode            string `json:"mode,omitempty"`             // "standard" or "pro", model-dependent; Astra-6.3 does not support "pro".
 	Context         string `json:"context,omitempty"`          // "auto", "current_turn", or "all_turns"
 	Summary         string `json:"summary,omitempty"`          // "auto", "concise", or "detailed"
 	GenerateSummary string `json:"generate_summary,omitempty"` // Deprecated: use Summary instead
+
+	// Persistent reasoning requires the hosted clock tool. Repeat these settings and
+	// tools on continuations. For stateless continuation, request
+	// reasoning.encrypted_content and replay all output items in order.
+	// https://developers.openai.com/api/docs/guides/persistent-reasoning
+	Experimental *input.ReasoningExperimental `json:"experimental,omitempty"`
 }
 
 // PromptCacheOptions controls cache breakpoints and optional reuse diagnostics.

@@ -1,4 +1,6 @@
 // Package models / pricing_test.go tests cost calculations with synthetic rates and checks catalog validity.
+// All pricing tests must use only synthetic data not bound to any specific models from the catalog.
+// Referring to any model data by name will create a test that breaks when the catalog changes.
 package models
 
 import (

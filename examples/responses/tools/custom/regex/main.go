@@ -38,7 +38,7 @@ func main() {
 	}
 
 	req := responses.Request{
-		Model: models.GPT5Mini,
+		Model: models.DefaultMini,
 		Input: "Use sql_runner to select user_name from users where id=1;",
 		Tools: []string{"sql_runner"},
 	}

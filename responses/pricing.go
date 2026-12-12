@@ -251,7 +251,8 @@ func (req *Request) toolCost(resp *Response) (cost float64, unknownInput bool, e
 				errs = append(errs, errors.New("shell container charges are not available without local execution evidence or session billing"))
 			}
 		case "message", "reasoning", "compaction", "function_call", "custom_tool_call", "computer_call",
-			"apply_patch_call", "local_shell_call", "mcp_call", "mcp_list_tools", "mcp_approval_request":
+			"apply_patch_call", "local_shell_call", "mcp_call", "mcp_list_tools", "mcp_approval_request",
+			"reasoning_deadline", "current_time_reminder", "clock_call", "clock_call_output":
 			// No separate OpenAI call charge for these outputs.
 		default:
 			errs = append(errs, fmt.Errorf("output type %q has no known tool pricing", item.Type))

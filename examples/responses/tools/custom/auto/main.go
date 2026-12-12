@@ -43,7 +43,7 @@ func main() {
 	}
 
 	req := responses.Request{
-		Model: models.GPT5Mini,
+		Model: models.DefaultMini,
 		Input: "Search for golang tips using the notes_search tool and summarize what you find.",
 		Tools: []string{"notes_search"},
 	}

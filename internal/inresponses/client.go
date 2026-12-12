@@ -48,6 +48,7 @@ var builtinTools = []string{
 	"apply_patch",
 	"image_generation",
 	"programmatic_tool_calling",
+	"clock",
 }
 
 // interface compliance checks
@@ -247,11 +248,14 @@ type response struct {
 
 // project preserves billing evidence before output parsing or local tool execution.
 func (data *response) project() *responses.Response {
+	details, _ := data.IncompleteDetails.(map[string]any)
+	incompleteReason, _ := details["reason"].(string)
 	return &responses.Response{
 		ID:                     data.ID,
 		Model:                  data.Model,
 		ServiceTier:            data.ServiceTier,
 		Status:                 data.Status,
+		IncompleteReason:       incompleteReason,
 		Outputs:                data.Output,
 		Usage:                  data.Usage,
 		Tools:                  data.Tools,
@@ -385,7 +389,7 @@ func (c *Client) logStreamingCost(req *responses.Request, sentTools []tools.Tool
 		resp.Usage = &usage
 	}
 	if streamed.Reasoning != nil {
-		resp.Reasoning = &responses.ReasoningConfig{}
+		resp.Reasoning = &responses.ReasoningConfig{Experimental: streamed.Reasoning.Experimental}
 		if streamed.Reasoning.Effort != nil {
 			resp.Reasoning.Effort = *streamed.Reasoning.Effort
 		}

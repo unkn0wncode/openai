@@ -105,6 +105,14 @@ func (a *Any) Unmarshal() (any, error) {
 		return unmarshalToType[CustomToolCallOutput](a)
 	case "reasoning":
 		return unmarshalToType[Reasoning](a)
+	case "reasoning_deadline":
+		return unmarshalToType[ReasoningDeadline](a)
+	case "current_time_reminder":
+		return unmarshalToType[CurrentTimeReminder](a)
+	case "clock_call":
+		return unmarshalToType[ClockCall](a)
+	case "clock_call_output":
+		return unmarshalToType[ClockCallOutput](a)
 	case "compaction":
 		return unmarshalToType[Compaction](a)
 	case "apply_patch_call":
@@ -764,6 +772,68 @@ type Reasoning struct {
 	Summary          []ReasoningSummary `json:"summary"` // required even when empty
 	Agent            *Agent             `json:"agent,omitempty"`
 	EncryptedContent string             `json:"encrypted_content,omitempty"`
+}
+
+// ReasoningDeadline reports the absolute UTC cutoff for persistent reasoning.
+type ReasoningDeadline struct {
+	Type     string `json:"type"` // "reasoning_deadline"
+	ID       string `json:"id"`
+	Deadline string `json:"deadline"` // RFC 3339 timestamp
+	Reason   string `json:"reason"`   // "activated", "turn_start", or "updated"
+}
+
+// MarshalJSON implements the json.Marshaler interface.
+// It fills in the "type" field with "reasoning_deadline", discarding any prior value.
+func (r ReasoningDeadline) MarshalJSON() ([]byte, error) {
+	r.Type = "reasoning_deadline"
+	type alias ReasoningDeadline
+	return openai.Marshal(alias(r))
+}
+
+// CurrentTimeReminder reports the current time during persistent reasoning.
+type CurrentTimeReminder struct {
+	Type        string `json:"type"` // "current_time_reminder"
+	ID          string `json:"id"`
+	CurrentTime string `json:"current_time"` // RFC 3339 timestamp
+}
+
+// MarshalJSON implements the json.Marshaler interface.
+// It fills in the "type" field with "current_time_reminder", discarding any prior value.
+func (r CurrentTimeReminder) MarshalJSON() ([]byte, error) {
+	r.Type = "current_time_reminder"
+	type alias CurrentTimeReminder
+	return openai.Marshal(alias(r))
+}
+
+// ClockCall is a hosted clock invocation. The API supplies its output.
+type ClockCall struct {
+	Type   string `json:"type"` // "clock_call"
+	ID     string `json:"id"`
+	CallID string `json:"call_id"`
+}
+
+// MarshalJSON implements the json.Marshaler interface.
+// It fills in the "type" field with "clock_call", discarding any prior value.
+func (c ClockCall) MarshalJSON() ([]byte, error) {
+	c.Type = "clock_call"
+	type alias ClockCall
+	return openai.Marshal(alias(c))
+}
+
+// ClockCallOutput reports the time returned by the hosted clock.
+type ClockCallOutput struct {
+	Type   string `json:"type"` // "clock_call_output"
+	ID     string `json:"id"`
+	CallID string `json:"call_id"`
+	Output string `json:"output"` // RFC 3339 timestamp
+}
+
+// MarshalJSON implements the json.Marshaler interface.
+// It fills in the "type" field with "clock_call_output", discarding any prior value.
+func (c ClockCallOutput) MarshalJSON() ([]byte, error) {
+	c.Type = "clock_call_output"
+	type alias ClockCallOutput
+	return openai.Marshal(alias(c))
 }
 
 // Compaction is an opaque compaction item emitted by the Responses API.
